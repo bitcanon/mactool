@@ -10,6 +10,7 @@ MAC Tool offers versatile functionality:
 
 - **Extraction**: You can input text directly, pipe it, or read from a file into MAC Tool, and it will efficiently extract MAC addresses from the provided content.
 - **Formatting**: MAC Tool enables you to transform MAC addresses with ease. You have the flexibility to change the formatting, including altering the separator character to colons (`:`), hyphens (`-`) and periods (`.`), catering to your specific needs.
+- **Redaction**: Hide all or part of MAC addresses in text before sharing it.
 - **Vendor Lookup**: Additionally, MAC Tool empowers you to quickly retrieve vendor information associated with MAC addresses, simplifying network management and analysis tasks.
 
 ## Usage
@@ -24,6 +25,7 @@ mactool [command]
 - `format`: Change format of MAC addresses from the input string
 - `info`: Print configuration and database information
 - `lookup`: Lookup vendors of MAC addresses from the input string
+- `redact`: Redact MAC addresses in text
 
 ## Flags
 
@@ -107,6 +109,39 @@ Use the `format` command in interactive mode to format MAC addresses from a text
 ![mactool-format-demo1](docs/img/mactool-format-demo1.gif)
 
 For more details on the `format` command, please refer to [Format Command](https://github.com/bitcanon/mactool/wiki/Format-Command) documentation.
+
+### Redact MAC Addresses
+
+Redact all address digits by default, or select `--part oui` for the first
+24 bits or `--part uid` for the remaining bits:
+
+```bash
+mactool redact --part uid "device 00:1A:2B:3C:4D:5E"
+# device 00:1A:2B:**:**:**
+mactool redact --mask-char X "001a.ca13.bb23"
+# xxxx.xxxx.xxxx
+mactool redact --randomize --part uid "00:1A:2B:3C:4D:5E"
+mactool redact -m X -p uid "001a.ca13.bb23"
+mactool redact -r -p uid "00:1A:2B:3C:4D:5E"
+cat input.txt | mactool redact > redacted.txt
+mactool redact -i input.txt -o redacted.txt
+```
+
+The default mask is `*`. A custom single printable letter is lowercase for
+lowercase addresses and uppercase for uppercase, mixed-case, or numeric-only
+addresses. `--randomize` instead replaces the selected digits
+with random hexadecimal digits, independently for each occurrence; repeated
+addresses will not necessarily remain linked. Randomized values are not
+guaranteed to be valid or unique MAC addresses.
+
+Redaction preserves separators and surrounding text. It recognizes the grouped
+48-bit and 64-bit formats supported by `extract`, as well as unseparated
+12- and 16-digit hexadecimal addresses. Unseparated hexadecimal identifiers
+can also be matched. Valid IPv6 addresses are preserved where recognized.
+Because colon-separated eight-octet EUI-64 addresses are also valid IPv6, they
+are preserved rather than redacted. Review the output before sharing:
+unsupported address formats, ambiguous addresses and other sensitive
+information may not be redacted.
 
 ### Information
 

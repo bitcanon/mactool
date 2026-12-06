@@ -72,6 +72,22 @@ type MacFormat struct {
 	GroupSize GroupSizeOption
 }
 
+var macSystems = []struct {
+	groupCount int
+	groupSize  int
+}{
+	{8, 2},
+	{4, 4},
+	{6, 2},
+	{3, 4},
+	{2, 6},
+}
+
+func macPattern(groupCount, groupSize int) string {
+	return fmt.Sprintf(`(?:[\da-fA-F]{%d}[:\.-]){%d}[\da-fA-F]{%d}`,
+		groupSize, groupCount-1, groupSize)
+}
+
 // cleanMacAddress removes all non-alphanumeric characters from the MAC address.
 func cleanMacAddress(macAddress string) string {
 	// Use a regular expression to match non-alphanumeric characters
@@ -88,8 +104,7 @@ func cleanMacAddress(macAddress string) string {
 // dash or period.
 func extractMacAddresses(input string, groupCount int, groupSize int) ([]string, string, error) {
 	// Regular expression pattern to match MAC addresses
-	pattern := fmt.Sprintf(`((?:[\da-fA-F]{%d}[:\.-]){%d}[\da-fA-F]{%d})`,
-		groupSize, groupCount-1, groupSize)
+	pattern := macPattern(groupCount, groupSize)
 
 	// Compile the regular expression pattern
 	re, err := regexp.Compile(pattern)
@@ -161,24 +176,12 @@ func FindAllMacAddresses(s string) ([]string, error) {
 	// List of MAC addresses found in the input string
 	var addresses []string
 
-	// Define the MAC address systems to search for
-	macSystem := []struct {
-		groupCount int
-		groupSize  int
-	}{
-		{8, 2}, // EUI-64 : 02:00:5e:10:00:00:00:01
-		{4, 4}, // EUI-64 : 0200.5e10.0000.0001
-		{6, 2}, // EUI-48 : 00:00:5e:00:53:01
-		{3, 4}, // EUI-48 : 0000.5e00.5301
-		{2, 6}, // EUI-48 : 00005e-005301
-	}
-
 	// Extract MAC addresses from the input string
 	input := s
 
 	// Loop through the MAC address systems in order of most specific to least
 	// specific. This is done to avoid false positives.
-	for _, ms := range macSystem {
+	for _, ms := range macSystems {
 		// Extract MAC addresses from the output string. The output string is
 		// updated with each iteration to remove the MAC addresses that were
 		// found in the previous iteration.
