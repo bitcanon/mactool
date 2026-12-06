@@ -131,7 +131,9 @@ var lookupVendorCmd = &cobra.Command{
 		csv := viper.GetString("lookup.oui-file")
 
 		// Check if the CSV file exists and download it if it doesn't
-		oui.UpdateDatabase(csv)
+		if err := oui.UpdateDatabase(csv); err != nil {
+			return err
+		}
 
 		// Open the CSV file
 		csvFile, err := os.Open(csv)
@@ -139,6 +141,9 @@ var lookupVendorCmd = &cobra.Command{
 			return err
 		}
 		defer csvFile.Close()
+		if err := warnDatabaseAge(cmd.ErrOrStderr(), csvFile); err != nil {
+			return err
+		}
 
 		// Determine the output file using Viper
 		outputFile := viper.GetString("lookup.output-file")

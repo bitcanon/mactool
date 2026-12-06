@@ -186,7 +186,9 @@ var lookupCmd = &cobra.Command{
 		csv := viper.GetString("lookup.oui-file")
 
 		// Check if the CSV file exists and download it if it doesn't
-		oui.UpdateDatabase(csv)
+		if err := oui.UpdateDatabase(csv); err != nil {
+			return err
+		}
 
 		// Open the CSV file
 		file, err := os.Open(csv)
@@ -194,6 +196,9 @@ var lookupCmd = &cobra.Command{
 			return err
 		}
 		defer file.Close()
+		if err := warnDatabaseAge(cmd.ErrOrStderr(), file); err != nil {
+			return err
+		}
 
 		// Determine the output file using Viper
 		outputFile := viper.GetString("lookup.output-file")
@@ -235,7 +240,8 @@ func init() {
 	viper.SetDefault("lookup.oui-file", oui.GetDefaultDatabasePath())
 
 	// Set a default URL for the OUI CSV file
-	viper.SetDefault("lookup.oui-url", "http://standards-oui.ieee.org/oui/oui.csv")
+	viper.SetDefault("lookup.oui-url", "https://standards-oui.ieee.org/oui/oui.csv")
+	viper.SetDefault("lookup.reminder-days", 30)
 
 	// Set default path for the flag help text
 	var defaultPath string
