@@ -10,6 +10,7 @@ MAC Tool offers versatile functionality:
 
 - **Extraction**: You can input text directly, pipe it, or read from a file into MAC Tool, and it will efficiently extract MAC addresses from the provided content.
 - **Formatting**: MAC Tool enables you to transform MAC addresses with ease. You have the flexibility to change the formatting, including altering the separator character to colons (`:`), hyphens (`-`) and periods (`.`), catering to your specific needs.
+- **Generation**: Generate random MAC addresses, optionally using a vendor's OUI.
 - **Redaction**: Hide all or part of MAC addresses in text before sharing it.
 - **Vendor Lookup**: Additionally, MAC Tool empowers you to quickly retrieve vendor information associated with MAC addresses, simplifying network management and analysis tasks.
 
@@ -24,6 +25,7 @@ mactool [command]
 - `extract`: Extract MAC addresses from the input string
 - `config init`: Create an editable configuration file
 - `format`: Change format of MAC addresses from the input string
+- `generate`: Generate random MAC addresses
 - `info`: Print configuration and database information
 - `lookup`: Lookup vendors of MAC addresses from the input string
 - `redact`: Redact MAC addresses in text
@@ -111,6 +113,28 @@ Use the `format` command in interactive mode to format MAC addresses from a text
 ![mactool-format-demo1](docs/img/mactool-format-demo1.gif)
 
 For more details on the `format` command, please refer to [Format Command](https://github.com/bitcanon/mactool/wiki/Format-Command) documentation.
+
+### Generate MAC Addresses
+
+`mactool generate` produces 100 locally administered unicast MAC addresses by
+default. Set the number with `--count` (`-n`), from 1 to 100,000, or configure
+`generate.count` in the YAML file.
+
+```bash
+mactool generate -n 10
+mactool generate -n 10 --vendor Cisco
+mactool generate -n 10 --upper --delimiter . --group-size 4
+```
+
+`--vendor` matches organization names case-insensitively by substring, and
+randomly selects from all matching OUIs. It uses `lookup.oui-file` or an
+override supplied with `--oui-file` (`-O`); run `mactool updatedb` if the
+database is missing. Without `--vendor`, no database is needed. The formatting
+flags match `format` and default to lowercase colon-separated addresses.
+
+Addresses are unique within one invocation only. They are not guaranteed
+unique across invocations or against real devices; vendor-based addresses use
+globally assigned OUIs and can collide with real devices.
 
 ### Redact MAC Addresses
 

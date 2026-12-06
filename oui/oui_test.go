@@ -48,6 +48,12 @@ MA-L,58A15F,Texas Instruments,12500 TI Blvd Dallas TX US 75243`
 	}
 }
 
+func TestLoadDatabaseShortRecord(t *testing.T) {
+	if _, err := oui.LoadDatabase(strings.NewReader("invalid\n")); err == nil {
+		t.Fatal("expected an error for a CSV row with fewer than four fields")
+	}
+}
+
 // TestFindOui tests the case where the OUI assignment is found.
 func TestFindOui(t *testing.T) {
 	// Create a test CSV database

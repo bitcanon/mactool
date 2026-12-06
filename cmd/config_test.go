@@ -31,6 +31,7 @@ func TestDefaultConfigMatchesCommandDefaults(t *testing.T) {
 		{"", rootCmd, []string{"debug"}},
 		{"extract.", extractCmd, []string{"sort-asc", "sort-desc", "input-file", "output-file", "append"}},
 		{"format.", formatCmd, []string{"upper", "lower", "delimiter", "group-size", "input-file", "output-file", "append"}},
+		{"generate.", generateCmd, []string{"count", "vendor", "oui-file", "upper", "lower", "delimiter", "group-size", "output-file", "append"}},
 		{"lookup.", lookupCmd, []string{"suppress-unmatched", "sort-asc", "sort-desc", "input-file", "output-file", "append", "csv", "include", "exclude"}},
 		{"lookup-vendor.", lookupVendorCmd, []string{"assignment", "organization", "address"}},
 		{"redact.", redactCmd, []string{"part", "randomize", "mask-char", "input-file", "output-file", "append"}},
