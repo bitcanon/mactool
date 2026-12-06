@@ -37,6 +37,22 @@ format:
   output-file: ""
   append: false
 
+generate:
+  # Generate 1 to 100000 addresses per invocation.
+  count: %d
+  # Match vendor names case-insensitively; empty generates local addresses.
+  vendor: ""
+  # Empty uses lookup.oui-file.
+  oui-file: ""
+  upper: false
+  lower: false
+  # "=" keeps the default colon separator; use ":", "-", ".", or "".
+  delimiter: "="
+  # 0 keeps the default grouping of 2; other options are 2, 4, and 6.
+  group-size: 0
+  output-file: ""
+  append: false
+
 lookup:
   # By default, the database is stored in the user's application data directory.
   # Uncomment and set an actual path to override it.
@@ -69,7 +85,7 @@ redact:
   input-file: ""
   output-file: ""
   append: false
-`, defaultOUIURL, defaultReminderDays)
+`, defaultGenerateCount, defaultOUIURL, defaultReminderDays)
 
 var configCmd = &cobra.Command{
 	Use:   "config",

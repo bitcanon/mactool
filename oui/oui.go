@@ -160,7 +160,10 @@ func LoadDatabase(r io.Reader) (*OuiDb, error) {
 	db := &OuiDb{}
 
 	// Loop through the records
-	for _, record := range records {
+	for i, record := range records {
+		if len(record) < 4 {
+			return nil, fmt.Errorf("invalid OUI database row %d: expected at least 4 fields", i+1)
+		}
 		// Create an OUI entry
 		entry := Oui{
 			Assignment:   record[1],
