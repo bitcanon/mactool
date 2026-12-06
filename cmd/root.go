@@ -31,10 +31,11 @@ import (
 )
 
 var cfgFile string
+var buildVersion string
 
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
-	Version: "1.3.0",
+	Version: buildVersion,
 	Use:     "mactool",
 	Short:   "Simplify MAC Address Tasks on the Command Line",
 	Long: `Simplify MAC Address Tasks on the Command Line
@@ -49,6 +50,13 @@ GitHub: https://github.com/bitcanon/mactool
 	CompletionOptions: cobra.CompletionOptions{
 		DisableDefaultCmd: true,
 	},
+}
+
+// SetDefaultVersion sets the version for builds without linker version metadata.
+func SetDefaultVersion(version string) {
+	if buildVersion == "" {
+		rootCmd.Version = version
+	}
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.

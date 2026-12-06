@@ -22,9 +22,16 @@ THE SOFTWARE.
 package main
 
 import (
+	_ "embed"
+	"strings"
+
 	"github.com/bitcanon/mactool/cmd"
 )
 
+//go:embed version
+var sourceVersion string
+
 func main() {
+	cmd.SetDefaultVersion(strings.TrimPrefix(strings.Join(strings.Fields(sourceVersion), ""), "v"))
 	cmd.Execute()
 }

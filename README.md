@@ -242,6 +242,19 @@ environment variables take precedence over settings in the file.
 If another default configuration exists (for example `~/.mactool.yml`), use
 `--config` to choose a destination explicitly.
 
+## Releasing
+
+Set the root `version` file to the release version (with or without a `v`
+prefix), commit the changes, and push the branch. Run `script/release` from a
+clean working tree with Go, Git, GitHub CLI, tar, and zip installed. The
+tracking branch must point to `bitcanon/mactool` and match local HEAD.
+
+The script tests all packages, builds release archives, creates and pushes only
+the new annotated tag, then publishes the GitHub release. Release binaries
+report the tag via `--version`. If tagging or publishing fails, the script
+retains the archives and prints their location; check the local and remote tag
+before retrying or publishing manually.
+
 ## License
 
 MAC Tool is open-source software licensed under the [MIT License](LICENSE).

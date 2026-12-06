@@ -1,62 +1,119 @@
 #!/bin/bash
-PROJDIR=$(cd `dirname $0`/.. && pwd)
+set -euo pipefail
 
-VERSION="${1}"
+PROJDIR="$(cd "$(dirname "$0")"/.. && pwd)"
+cd "$PROJDIR"
+
+if [[ $# -ne 0 ]]; then
+  echo "Usage: $0 (set the release version in ./version)" >&2
+  exit 1
+fi
+
+RAW_VERSION="$(tr -d '[:space:]' < "$PROJDIR/version")"
+if [[ ! "$RAW_VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+  echo "Invalid version in ./version: expected e.g. 1.3.0 or v1.3.0" >&2
+  exit 1
+fi
+VERSION="${RAW_VERSION#v}"
 TAG="v${VERSION}"
-USER="bitcanon"
-REPO="mactool"
-BINARY="${REPO}"
+REPO="bitcanon/mactool"
+BINARY="mactool"
+GO_LDFLAGS="-s -w -X github.com/bitcanon/mactool/cmd.buildVersion=${TAG}"
 
-if [[ -z "${VERSION}" ]]; then
-    echo "Usage: ${0} <version>"
-    exit 1
+if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+  echo "Working tree must be clean; commit the release version and changes first." >&2
+  exit 1
+fi
+BRANCH="$(git symbolic-ref --quiet --short HEAD)" || {
+  echo "Release requires a branch with an upstream." >&2
+  exit 1
+}
+REMOTE="$(git config --get "branch.${BRANCH}.remote")" || {
+  echo "Release requires a remote tracking branch." >&2
+  exit 1
+}
+UPSTREAM="$(git config --get "branch.${BRANCH}.merge")" || {
+  echo "Release requires a remote tracking branch." >&2
+  exit 1
+}
+if [[ -z "$REMOTE" || "$REMOTE" == "." || -z "$UPSTREAM" ]]; then
+  echo "Release requires a remote tracking branch." >&2
+  exit 1
+fi
+REMOTE_URL="$(git remote get-url "$REMOTE")"
+REPO_URL="$(gh repo view "$REMOTE_URL" --json url --jq .url)"
+if [[ "$REPO_URL" != "https://github.com/${REPO}" ]]; then
+  echo "Tracking remote must refer to https://github.com/${REPO}." >&2
+  exit 1
+fi
+REMOTE_HEAD="$(git ls-remote --exit-code "$REMOTE" "$UPSTREAM")" || {
+  echo "Could not read the remote tracking branch." >&2
+  exit 1
+}
+REMOTE_HEAD="${REMOTE_HEAD%%[[:space:]]*}"
+if [[ "$REMOTE_HEAD" != "$(git rev-parse HEAD)" ]]; then
+  echo "Local HEAD must match its remote tracking branch; push or sync it first." >&2
+  exit 1
+fi
+if git show-ref --verify --quiet "refs/tags/$TAG"; then
+  echo "Local tag $TAG already exists." >&2
+  exit 1
+fi
+REMOTE_TAG="$(git ls-remote --tags "$REMOTE" "refs/tags/$TAG")"
+if [[ -n "$REMOTE_TAG" ]]; then
+  echo "Remote tag $TAG already exists." >&2
+  exit 1
 fi
 
-if [[ -z "${GITHUB_TOKEN}" ]]; then
-    echo "You forgot to set your GITHUB_TOKEN"
-    exit 2
-fi
+echo "Release version: ${VERSION} (tag: ${TAG})"
+echo "Running tests..."
+go test ./...
 
-cd ${PROJDIR}
+WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/mactool-release.XXXXXXXX")"
+WORKDIR="$(cd "$WORKDIR" && pwd)"
+ARCHIVES=()
+PRESERVE_ASSETS=0
+cleanup() {
+  if (( PRESERVE_ASSETS )); then
+    echo "Release did not complete; assets remain in $WORKDIR. Check tag $TAG before retrying." >&2
+  else
+    rm -f -- "${ARCHIVES[@]}" "$WORKDIR/mactool" "$WORKDIR/mactool.exe"
+    rmdir -- "$WORKDIR"
+  fi
+}
+trap cleanup EXIT
 
-# Run the tests
-go test
-if [ $? -ne 0 ]; then
-    echo "Tests failed. Aborting."
-    exit 3
-fi
+for ARCH in amd64 386 arm64; do
+  for OS in darwin linux windows freebsd; do
+    if [[ "$OS" == "darwin" && "$ARCH" == "386" ]]; then
+      continue
+    fi
+    BINFILE="$BINARY"
+    if [[ "$OS" == "windows" ]]; then
+      BINFILE="${BINFILE}.exe"
+    fi
+    echo "Building ${OS}/${ARCH}..."
+    GOOS="$OS" GOARCH="$ARCH" CGO_ENABLED=0 \
+      go build -trimpath -ldflags "$GO_LDFLAGS" -o "$WORKDIR/$BINFILE" .
 
-FILELIST=""
-
-for ARCH in "amd64" "386" "arm64"; do
-    for OS in "darwin" "linux" "windows" "freebsd"; do
-
-        if [[ "${OS}" == "darwin" && "${ARCH}" == "386" ]]; then
-            continue
-        fi
-
-        BINFILE="${BINARY}"
-
-        if [[ "${OS}" == "windows" ]]; then
-            BINFILE="${BINFILE}.exe"
-        fi
-
-        rm -f ${BINFILE}
-
-        GOOS=${OS} GOARCH=${ARCH} go build github.com/${USER}/${REPO}
-
-        if [[ "${OS}" == "windows" ]]; then
-            ARCHIVE="${BINARY}-${OS}-${ARCH}-${VERSION}.zip"
-            zip ${ARCHIVE} ${BINFILE}
-            rm ${BINFILE}
-        else
-            ARCHIVE="${BINARY}-${OS}-${ARCH}-${VERSION}.tgz"
-            tar --create --gzip --file=${ARCHIVE} ${BINFILE}
-        fi
-
-        FILELIST="${FILELIST} ${PROJDIR}/${ARCHIVE}"
-    done
+    if [[ "$OS" == "windows" ]]; then
+      ARCHIVE="$WORKDIR/${BINARY}-${OS}-${ARCH}-${VERSION}.zip"
+      ARCHIVES+=("$ARCHIVE")
+      (cd "$WORKDIR" && zip -q "$ARCHIVE" "$BINFILE")
+    else
+      ARCHIVE="$WORKDIR/${BINARY}-${OS}-${ARCH}-${VERSION}.tgz"
+      ARCHIVES+=("$ARCHIVE")
+      tar -czf "$ARCHIVE" -C "$WORKDIR" "$BINFILE"
+    fi
+    rm -f -- "$WORKDIR/$BINFILE"
+  done
 done
 
-gh release create ${TAG} ${FILELIST}
-rm ${FILELIST}
+PRESERVE_ASSETS=1
+echo "Creating and pushing tag ${TAG}..."
+git tag -a "$TAG" -m "Release $TAG"
+git push "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG"
+echo "Publishing GitHub release..."
+gh release create "$TAG" "${ARCHIVES[@]}" --repo "$REPO" --verify-tag
+PRESERVE_ASSETS=0
+echo "Done. Binaries embed version ${TAG}."
