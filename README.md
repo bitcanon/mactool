@@ -26,6 +26,7 @@ mactool [command]
 - `info`: Print configuration and database information
 - `lookup`: Lookup vendors of MAC addresses from the input string
 - `redact`: Redact MAC addresses in text
+- `updatedb`: Download the latest OUI database
 
 ## Flags
 
@@ -174,6 +175,29 @@ Use the `lookup` command in interactive mode to lookup MAC addresses vendors fro
 ![mactool-lookup-demo1](docs/img/mactool-lookup-demo1.gif)
 
 For more details on the `lookup` command, please refer to [Lookup Command](https://github.com/bitcanon/mactool/wiki/Lookup-Command) documentation.
+
+### Update the OUI Database
+
+Run `mactool updatedb` to download the IEEE MA-L database. The download is
+validated before replacing the existing file; a failed update leaves it intact.
+Download progress is shown on stderr as a percentage when the response size is
+known, or as downloaded bytes otherwise.
+The command uses the same `lookup.oui-file` and `lookup.oui-url` configuration
+as `lookup`. Use `--oui-file` (`-O`) or `--oui-url` to override either for one
+update.
+
+Both `lookup` and `lookup vendor` warn on stderr when the local database file
+is at least 30 days old. This is based on the file's modification time, not an
+online check. Set `lookup.reminder-days` to another number of days, or `0` to
+disable the reminder. For example, in `~/.mactool.yaml`:
+
+```yaml
+lookup:
+  reminder-days: 30
+```
+
+The equivalent environment variable is `MACTOOL_LOOKUP_REMINDER_DAYS`.
+Lookups do not automatically refresh an existing database.
 
 ## Configuration
 

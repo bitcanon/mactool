@@ -23,6 +23,7 @@ package oui
 
 import (
 	"bufio"
+	"context"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -31,8 +32,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
-	"github.com/bitcanon/mactool/utils"
 	"github.com/spf13/viper"
 )
 
@@ -178,59 +179,45 @@ func LoadDatabase(r io.Reader) (*OuiDb, error) {
 // DownloadDatabase downloads the OUI database from the specified URL
 // and writes it to the specified writer.
 func DownloadDatabase(w io.Writer, url string) error {
-	// Perform the HTTP GET request
-	response, err := http.Get(url)
+	return downloadDatabase(context.Background(), w, url, os.Stderr)
+}
+
+func downloadDatabase(ctx context.Context, w io.Writer, url string, progress io.Writer) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "mactool")
+	client := &http.Client{Timeout: 60 * time.Second}
+	response, err := client.Do(req)
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
-
-	// Check if the response status code indicates success
 	if response.StatusCode != http.StatusOK {
 		return fmt.Errorf("failed to download database file: %s", response.Status)
 	}
-
-	// Get the size of the file for progress calculation
-	fileSize := response.ContentLength
-
-	// Create a buffer for reading and copying data,
-	// processing the data in chunks of 1024 bytes
-	buf := make([]byte, 1024)
-
-	var totalDownloaded int64
-
-	// Read and write data in chunks, updating progress along the way
-	for {
-		n, err := response.Body.Read(buf)
-		if n > 0 {
-			// Write the data to the output file
-			_, err := w.Write(buf[:n])
-			if err != nil {
-				return err
-			}
-
-			totalDownloaded += int64(n)
-
-			// Calculate and display progress in percent
-			progressPercent := (float64(totalDownloaded) / float64(fileSize)) * 100
-			fmt.Printf("\rDownload Progress: %.2f%%", progressPercent)
+	const maxSize = 64 << 20
+	if progress != nil {
+		meter := &downloadProgress{destination: w, output: progress, total: response.ContentLength, lastPercent: -1}
+		if err := meter.report(); err != nil {
+			return fmt.Errorf("write download progress: %w", err)
 		}
-
-		if err != nil {
-			// Check if we reached the end of the file
-			if err == io.EOF {
-				break
-			}
-
-			// Return an error if we encountered an error other than EOF
-			return err
+		w = meter
+	}
+	n, err := io.Copy(w, io.LimitReader(response.Body, maxSize+1))
+	if progress != nil {
+		_, newlineErr := fmt.Fprintln(progress)
+		if err == nil && newlineErr != nil {
+			err = fmt.Errorf("write download progress: %w", newlineErr)
 		}
 	}
-
-	// Print a newline after the progress indicator
-	fmt.Println()
-
-	// No errors occurred during download
+	if err != nil {
+		return err
+	}
+	if n > maxSize {
+		return fmt.Errorf("database exceeds %d MiB limit", maxSize>>20)
+	}
 	return nil
 }
 
@@ -288,28 +275,12 @@ func UpdateDatabase(csvFile string) error {
 			fmt.Println("File download cancelled.")
 			return nil
 		} else {
-			// User confirmed the download so proceed
-			url := viper.GetString("lookup.oui-url")
-
-			// Create a temporary file for writing the downloaded file
-			tempFile, err := os.CreateTemp("", "oui.csv")
-			if err != nil {
-				fmt.Println("Error creating temporary file:", err)
-				return err
-			}
-			defer os.Remove(tempFile.Name()) // Clean up the temporary file when done
-
-			// Download the OUI database
-			if err := DownloadDatabase(tempFile, url); err != nil {
-				return err
-			}
-
-			// Copy the temporary file to the CSV file
-			err = utils.CopyFile(tempFile.Name(), csvFile)
-			if err != nil {
-				return err
-			}
+			fmt.Println("Downloading OUI database...")
+			return RefreshDatabaseWithProgress(context.Background(), csvFile, viper.GetString("lookup.oui-url"), os.Stderr)
 		}
+	}
+	if err != nil {
+		return err
 	}
 
 	// No errors occurred during download
