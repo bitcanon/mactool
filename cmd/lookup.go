@@ -39,6 +39,11 @@ import (
 	"github.com/bitcanon/mactool/utils"
 )
 
+const (
+	defaultOUIURL       = "https://standards-oui.ieee.org/oui/oui.csv"
+	defaultReminderDays = 30
+)
+
 // lookupAction extracts MAC addresses from the input string,
 // performs vendor lookup, and prints the result to the output writer.
 func lookupAction(out io.Writer, ouiCsvFile io.Reader, s string) error {
@@ -240,8 +245,8 @@ func init() {
 	viper.SetDefault("lookup.oui-file", oui.GetDefaultDatabasePath())
 
 	// Set a default URL for the OUI CSV file
-	viper.SetDefault("lookup.oui-url", "https://standards-oui.ieee.org/oui/oui.csv")
-	viper.SetDefault("lookup.reminder-days", 30)
+	viper.SetDefault("lookup.oui-url", defaultOUIURL)
+	viper.SetDefault("lookup.reminder-days", defaultReminderDays)
 
 	// Set default path for the flag help text
 	var defaultPath string

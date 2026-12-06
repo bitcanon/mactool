@@ -183,6 +183,9 @@ func PrintVariables(out io.Writer, scope VariableScope) error {
 func PrintConfigInfo() {
 	// Get and print the default config file path
 	configFilePath := viper.ConfigFileUsed()
+	if configFilePath == "" {
+		configFilePath = "No configuration file exists."
+	}
 	fmt.Printf("Configuration file path: \n %s\n", configFilePath)
 	fmt.Println()
 

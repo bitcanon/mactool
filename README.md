@@ -22,6 +22,7 @@ mactool [command]
 ## Available Commands
 
 - `extract`: Extract MAC addresses from the input string
+- `config init`: Create an editable configuration file
 - `format`: Change format of MAC addresses from the input string
 - `info`: Print configuration and database information
 - `lookup`: Lookup vendors of MAC addresses from the input string
@@ -202,6 +203,20 @@ Lookups do not automatically refresh an existing database.
 ## Configuration
 
 You can customize MAC Tool's behavior by using a configuration file. By default, the tool looks for a configuration file at `$HOME/.mactool.yaml`.
+
+Create an editable file containing the default settings with:
+
+```bash
+mactool config init
+mactool --config ./mactool.yaml config init
+```
+
+Existing files are protected; use `mactool config init --force` to replace one.
+Non-regular files, including symlinks, are not replaced even with `--force`.
+The custom path must end in `.yaml` or `.yml`. Command-line flags and
+environment variables take precedence over settings in the file.
+If another default configuration exists (for example `~/.mactool.yml`), use
+`--config` to choose a destination explicitly.
 
 ## License
 
